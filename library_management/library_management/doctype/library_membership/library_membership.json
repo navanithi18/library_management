@@ -13,7 +13,8 @@
   "column_break_doca",
   "from_date",
   "to_date",
-  "paid"
+  "paid",
+  "duration"
  ],
  "fields": [
   {
@@ -64,13 +65,19 @@
    "fieldname": "from_date",
    "fieldtype": "Date",
    "label": "From Date"
+  },
+  {
+   "fieldname": "duration",
+   "fieldtype": "Select",
+   "label": "Duration",
+   "options": "1 Month\n3 Months\n1 Year"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
  "links": [],
- "modified": "2026-01-12 15:49:20.745286",
+ "modified": "2026-01-22 17:12:07.764575",
  "modified_by": "Administrator",
  "module": "Library Management",
  "name": "Library Membership",

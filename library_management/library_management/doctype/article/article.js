@@ -1,8 +1,13 @@
-// Copyright (c) 2026, Navanithi and contributors
-// For license information, please see license.txt
+frappe.ui.form.on('Article', {
+    validate: function (frm) {
+        if (frm.doc.isbn) {
+            const value = frm.doc.isbn;
 
-// frappe.ui.form.on("Article", {
-// 	refresh(frm) {
+            const regex = /^[0-9]{3}$/;
 
-// 	},
-// });
+            if (!regex.test(value)) {
+                frappe.throw(__('Please enter exactly 3 digits (numbers only).'));
+            }
+        }
+    }
+});
