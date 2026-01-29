@@ -1,61 +1,113 @@
 import frappe
 from frappe.model.document import Document
-from frappe.model.docstatus import DocStatus
 
 
 class LibraryTransaction(Document):
+
     def before_submit(self):
         if self.type == "Issue":
+            self.validate_membership()
             self.validate_issue()
             self.validate_maximum_limit()
-            # set the article status to be Issued
-            article = frappe.get_doc("Article", self.article)
-            article.status = "Issued"
-            article.save()
+            self.mark_article_issued()
 
         elif self.type == "Return":
             self.validate_return()
-            # set the article status to be Available
-            article = frappe.get_doc("Article", self.article)
-            article.status = "Available"
-            article.save()
+            self.link_issue_transaction()
+            self.mark_article_available()
 
-    def validate_issue(self):
-        self.validate_membership()
-        article = frappe.get_doc("Article", self.article)
-        # article cannot be issued if it is already issued
-        if article.status == "Issued":
-            frappe.throw("Article is already issued by another member")
+    # ---------------- VALIDATIONS ---------------- #
 
-    def validate_return(self):
-        article = frappe.get_doc("Article", self.article)
-        # article cannot be returned if it is not issued first
-        if article.status == "Available":
-            frappe.throw("Article cannot be returned without being issued first")
-
-    def validate_maximum_limit(self):
-        max_articles = frappe.db.get_single_value("Library Setting", "maximum_number_of_issued__articles")
-        count = frappe.db.count(
-            "Library Transaction",
-            {
-                "library_member": self.library_member,
-                "type": "Issue",
-                "docstatus": DocStatus.submitted(),
-            },
-        )
-        if count >= max_articles:
-            frappe.throw("Maximum limit reached for issuing articles")
     def validate_membership(self):
-        # check if a valid membership exist for this library member
         valid_membership = frappe.db.exists(
             "Library Membership",
             {
                 "library_member": self.library_member,
-                "docstatus": DocStatus.submitted(),
-                "from_date": ("<", self.date),
-                "to_date": (">", self.date),
+                "docstatus": 1,
+                "from_date": ("<=", self.date),
+                "to_date": (">=", self.date),
             },
         )
         if not valid_membership:
             frappe.throw("The member does not have a valid membership")
 
+    def validate_issue(self):
+        article = frappe.get_doc("Article", self.article)
+        if article.status == "Issued":
+            frappe.throw("Article is already issued")
+
+    def validate_return(self):
+        article = frappe.get_doc("Article", self.article)
+        if article.status == "Available":
+            frappe.throw("Article is not currently issued")
+
+    def validate_maximum_limit(self):
+        max_articles = frappe.db.get_single_value(
+            "Library Setting",
+            "maximum_number_of_issued__articles"
+        ) or 0
+
+        issued_count = frappe.db.sql("""
+            SELECT COUNT(*)
+            FROM `tabLibrary Transaction` i
+            WHERE
+                i.type = 'Issue'
+                AND i.docstatus = 1
+                AND i.library_member = %s
+                AND i.name NOT IN (
+                    SELECT return_against
+                    FROM `tabLibrary Transaction`
+                    WHERE type = 'Return'
+                    AND docstatus = 1
+                )
+        """, self.library_member)[0][0]
+
+        if issued_count >= max_articles:
+            frappe.throw("Maximum issued articles limit reached")
+
+    # ---------------- HELPERS ---------------- #
+
+    def link_issue_transaction(self):
+        """
+        Find the active Issue transaction for this article
+        and auto-assign library_member + return_against
+        """
+
+        issue_doc = frappe.db.sql("""
+            SELECT name, library_member
+            FROM `tabLibrary Transaction`
+            WHERE
+                type = 'Issue'
+                AND docstatus = 1
+                AND article = %s
+                AND name NOT IN (
+                    SELECT return_against
+                    FROM `tabLibrary Transaction`
+                    WHERE type = 'Return'
+                    AND docstatus = 1
+                )
+            LIMIT 1
+        """, self.article, as_dict=True)
+
+        if not issue_doc:
+            frappe.throw("No active issue found for this article")
+
+        # Link issue & auto-fill member
+        self.return_against = issue_doc[0].name
+        self.library_member = issue_doc[0].library_member
+
+    def mark_article_issued(self):
+        frappe.db.set_value(
+            "Article",
+            self.article,
+            "status",
+            "Issued"
+        )
+
+    def mark_article_available(self):
+        frappe.db.set_value(
+            "Article",
+            self.article,
+            "status",
+            "Available"
+        )

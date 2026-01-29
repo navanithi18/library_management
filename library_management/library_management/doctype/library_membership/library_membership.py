@@ -14,19 +14,18 @@ class LibraryMembership(Document):
 
     def on_submit(self):
         self.deduct_wallet_amount()
-        # later → send email as background job
 
     # ---------------- LOGIC METHODS ---------------- #
 
     def set_member_amount(self):
         if self.custom_duration == "1 month":
-            self.amount = 50
+            self.custom_amount = 50
             self.custom_duration_days = 30
         elif self.custom_duration == "3 month":
-            self.amount = 150
+            self.custom_amount = 150
             self.custom_duration_days = 90
         elif self.custom_duration == "1 year":
-            self.amount = 350
+            self.custom_amount = 350
             self.custom_duration_days = 365
 
     def set_date(self):
@@ -48,15 +47,19 @@ class LibraryMembership(Document):
         if wallet.status != "Active":
             frappe.throw("Wallet is not active")
 
-        if wallet.amount < self.amount:
-            frappe.throw("Insufficient wallet balance")
+        if wallet.amount < self.custom_amount:
+            frappe.throw(
+                f"Insufficient wallet balance.\n"
+                f"Available: {wallet.amount}\n"
+                f"Required: {self.custom_amount}"
+            )
 
     def deduct_wallet_amount(self):
         wallet = frappe.get_doc(
             "Wallet",
             {"library_member": self.library_member}
         )
-        wallet.amount -= self.amount
+        wallet.amount -= self.custom_amount
         wallet.save(ignore_permissions=True)
 
     def check_existing_membership(self):

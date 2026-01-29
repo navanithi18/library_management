@@ -9,6 +9,7 @@
   "article_name",
   "image",
   "author",
+  "table_dbvt",
   "column_break_lwvp",
   "isbn",
   "status",
@@ -95,13 +96,18 @@
    "fieldname": "no_of_available_books",
    "fieldtype": "Int",
    "label": "No of available books"
+  },
+  {
+   "fieldname": "table_dbvt",
+   "fieldtype": "Table",
+   "options": "genre"
   }
  ],
  "grid_page_length": 50,
  "image_field": "image",
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-01-22 15:40:15.532615",
+ "modified": "2026-01-27 18:10:53.494916",
  "modified_by": "Administrator",
  "module": "Library Management",
  "name": "Article",
